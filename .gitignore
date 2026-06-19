@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+build/
+.gradle/
+app/build/
+config.bat
+node_modules
