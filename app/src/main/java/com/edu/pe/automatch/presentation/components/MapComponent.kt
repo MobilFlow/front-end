@@ -31,7 +31,6 @@ fun MapComponent(
 ) {
     val context = LocalContext.current
 
-    // Coordenadas por defecto (Lima, Perú)
     val defaultLatLng = LatLng(-12.046374, -77.042793)
     
     var location by remember {

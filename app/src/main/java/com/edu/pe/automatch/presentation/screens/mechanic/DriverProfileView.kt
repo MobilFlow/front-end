@@ -98,7 +98,7 @@ fun DriverProfileView(navController: NavController, driverId: Long) {
 
             Spacer(modifier = Modifier.height(60.dp))
 
-            // DRIVER INFO
+            // DRIVER INFO todo: chicos conectemos aca xfaa :(
             Text(
                 text = driverUser?.fullName ?: "Driver Profile",
                 fontSize = 24.sp,
