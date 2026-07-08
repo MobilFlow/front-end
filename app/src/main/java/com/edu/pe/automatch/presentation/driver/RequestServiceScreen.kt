@@ -76,7 +76,8 @@ private fun isoNow(): String {
 fun RequestServiceScreen(
     navController: NavController,
     serviceId: Long? = null,
-    mechanicProfileId: Long? = null
+    mechanicProfileId: Long? = null,
+    smartDiagnosisViewModel: SmartDiagnosisViewModel? = null
 ) {
     var driverProfile by remember { mutableStateOf<DriverProfile?>(null) }
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -86,6 +87,7 @@ fun RequestServiceScreen(
     var serviceTitle by remember { mutableStateOf<String?>(null) }
     var estimatedQuote by remember { mutableStateOf<Double?>(null) }
     var showConfirmationDialog by remember { mutableStateOf(false) }
+    var createdRequestId by remember { mutableStateOf<Long?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -121,6 +123,14 @@ fun RequestServiceScreen(
                 min != null -> min
                 max != null -> max
                 else -> null
+            }
+        }
+        
+        // Smart Flow Pre-load
+        if (smartDiagnosisViewModel != null && description.isEmpty()) {
+            val smartSymptoms = smartDiagnosisViewModel.symptoms.value
+            if (smartSymptoms.isNotBlank()) {
+                description = smartSymptoms
             }
         }
     }
@@ -280,7 +290,7 @@ fun RequestServiceScreen(
                                 val dp = driverProfile
                                 val car = selectedCar
                                 if (serviceId != null && dp != null && car != null) {
-                                    serviceRequestRepo.createServiceRequest(
+                                    val request = serviceRequestRepo.createServiceRequest(
                                         serviceId = serviceId,
                                         driverProfileId = dp.id,
                                         mechanicProfileId = mechanicProfileId,
@@ -288,6 +298,7 @@ fun RequestServiceScreen(
                                         description = description.trim(),
                                         scheduledDate = isoNow()
                                     )
+                                    createdRequestId = request.id
                                     isSubmitting = false
                                     showConfirmationDialog = true
                                 } else {
@@ -334,8 +345,14 @@ fun RequestServiceScreen(
             description = description,
             onDismiss = {
                 showConfirmationDialog = false
-                navController.navigate(Screen.DriverHome.route) {
-                    popUpTo(Screen.DriverHome.route) { inclusive = true }
+                createdRequestId?.let { id ->
+                    navController.navigate(Screen.DiagnosisDetail.createRoute(id)) {
+                        popUpTo(Screen.DriverHome.route)
+                    }
+                } ?: run {
+                    navController.navigate(Screen.DriverHome.route) {
+                        popUpTo(Screen.DriverHome.route) { inclusive = true }
+                    }
                 }
             }
         )

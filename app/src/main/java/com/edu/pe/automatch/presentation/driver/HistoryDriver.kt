@@ -58,6 +58,7 @@ fun HistoryScreen(
 ) {
     var requests by remember { mutableStateOf<List<ServiceRequestInfo>>(emptyList()) }
     var driverProfileId by remember { mutableStateOf<Long?>(null) }
+    var cancellingRequestId by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshKey by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -151,15 +152,25 @@ fun HistoryScreen(
                             onDelete = {
                                 val dpId = driverProfileId
                                 scope.launch {
+                                    if (cancellingRequestId != null) return@launch
+                                    cancellingRequestId = req.id
                                     message = null
-                                    val updated = if (dpId != null)
-                                        serviceRequestRepo.cancelService(req.id, dpId, "DRIVER") else null
-                                    if (updated != null) refreshKey++
-                                    else message = "No se pudo eliminar (revisa SERVICE_DEBUG)."
+                                    try {
+                                        val updated = if (dpId != null)
+                                            serviceRequestRepo.cancelService(req.id, dpId, "DRIVER") else null
+                                        if (updated != null) refreshKey++
+                                        else message = "No se pudo cancelar (revisa SERVICE_DEBUG)."
+                                    } finally {
+                                        cancellingRequestId = null
+                                    }
                                 }
                             },
+                            isCancelling = cancellingRequestId == req.id,
                             onReview = {
                                 navController.navigate(Screen.Review.createRoute(req.id.toString()))
+                            },
+                            onViewDiagnosis = {
+                                navController.navigate(Screen.DiagnosisDetail.createRoute(req.id))
                             }
                         )
                     }
@@ -185,7 +196,9 @@ private fun RequestHistoryCard(
     request: ServiceRequestInfo,
     onConfirm: () -> Unit,
     onDelete: () -> Unit,
-    onReview: () -> Unit
+    onReview: () -> Unit,
+    onViewDiagnosis: () -> Unit,
+    isCancelling: Boolean = false
 ) {
     val status = request.status ?: "PENDING"
     val isActive = status in ACTIVE_STATUSES
@@ -195,7 +208,10 @@ private fun RequestHistoryCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = {
+            onViewDiagnosis()
+        }
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -219,9 +235,10 @@ private fun RequestHistoryCard(
                     OutlinedButton(
                         onClick = onDelete,
                         modifier = Modifier.weight(1f),
+                        enabled = !isCancelling,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F))
-                    ) { Text("Delete", fontSize = 13.sp) }
+                    ) { Text(if (isCancelling) "Cancelling..." else "Cancel", fontSize = 13.sp) }
                     Button(
                         onClick = onConfirm,
                         modifier = Modifier.weight(1f),

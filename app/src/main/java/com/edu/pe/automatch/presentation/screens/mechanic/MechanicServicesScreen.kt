@@ -44,6 +44,7 @@ fun MechanicServicesScreen(navController: NavController) {
     var loading by remember { mutableStateOf(true) }
     var refreshKey by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var isOperationLoading by remember { mutableStateOf(false) }
 
     var editing by remember { mutableStateOf<ServiceItem?>(null) }
 
@@ -98,9 +99,10 @@ fun MechanicServicesScreen(navController: NavController) {
                 ) {
                     Text("My Services", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = DarkGray)
                     Button(
-                        onClick = { navController.navigate(Screen.CreateService.route) },
+                        onClick = { if (!isOperationLoading) navController.navigate(Screen.CreateService.route) },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = Color.White)
+                        colors = ButtonDefaults.buttonColors(containerColor = Primary, contentColor = Color.White),
+                        enabled = !isOperationLoading
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -130,15 +132,27 @@ fun MechanicServicesScreen(navController: NavController) {
                         items(services, key = { it.id }) { service ->
                             ServiceManageCard(
                                 service = service,
-                                onEdit = { editing = service },
+                                onEdit = { if (!isOperationLoading) editing = service },
                                 onToggle = {
+                                    if (isOperationLoading) return@ServiceManageCard
                                     scope.launch {
+                                        isOperationLoading = true
                                         message = null
-                                        val updated = catalogRepo.setServiceActive(service.id, !service.isActive())
-                                        if (updated != null) refreshKey++
-                                        else message = "No se pudo cambiar el estado (revisa SERVICE_DEBUG; puede faltar el endpoint activate)."
+                                        try {
+                                            val updated = catalogRepo.setServiceActive(service.id, !service.isActive())
+                                            if (updated != null) {
+                                                refreshKey++
+                                            } else {
+                                                message = "Error: No se pudo cambiar el estado. Es posible que el servidor no admita esta operación."
+                                            }
+                                        } catch (e: Exception) {
+                                            message = "Error de red: ${e.message}"
+                                        } finally {
+                                            isOperationLoading = false
+                                        }
                                     }
-                                }
+                                },
+                                isEnabled = !isOperationLoading
                             )
                         }
                         item { Spacer(modifier = Modifier.height(12.dp)) }
@@ -152,14 +166,26 @@ fun MechanicServicesScreen(navController: NavController) {
         EditServiceDialog(
             service = svc,
             categories = categories,
-            onDismiss = { editing = null },
+            isSaving = isOperationLoading,
+            onDismiss = { if (!isOperationLoading) editing = null },
             onSave = { title, desc, min, max, catId ->
+                if (isOperationLoading) return@EditServiceDialog
                 scope.launch {
+                    isOperationLoading = true
                     message = null
-                    val updated = catalogRepo.updateService(svc.id, title, desc, min, max, catId)
-                    editing = null
-                    if (updated != null) refreshKey++
-                    else message = "No se pudo guardar los cambios (revisa SERVICE_DEBUG)."
+                    try {
+                        val updated = catalogRepo.updateService(svc.id, title, desc, min, max, catId)
+                        if (updated != null) {
+                            editing = null
+                            refreshKey++
+                        } else {
+                            message = "Error al guardar cambios. Revisa los datos ingresados."
+                        }
+                    } catch (e: Exception) {
+                        message = "Error de red: ${e.message}"
+                    } finally {
+                        isOperationLoading = false
+                    }
                 }
             }
         )
@@ -170,7 +196,8 @@ fun MechanicServicesScreen(navController: NavController) {
 private fun ServiceManageCard(
     service: ServiceItem,
     onEdit: () -> Unit,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    isEnabled: Boolean = true
 ) {
     val active = service.isActive()
     val titleColor = if (active) DarkGray else Color.Gray
@@ -212,6 +239,7 @@ private fun ServiceManageCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onEdit,
+                    enabled = isEnabled,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
@@ -221,12 +249,16 @@ private fun ServiceManageCard(
                 }
                 OutlinedButton(
                     onClick = onToggle,
+                    enabled = isEnabled,
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = if (active) Color(0xFF9A6A00) else Color(0xFF2E7D32)
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(if (active) "Deactivate" else "Activate", fontSize = 13.sp)
+                    Text(
+                        if (active) "Deactivate" else "Activate",
+                        fontSize = 13.sp
+                    )
                 }
             }
         }
@@ -251,6 +283,7 @@ private fun StatusPill(active: Boolean) {
 private fun EditServiceDialog(
     service: ServiceItem,
     categories: List<ServiceCategory>,
+    isSaving: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String, Double, Double, Long) -> Unit
 ) {
@@ -263,23 +296,25 @@ private fun EditServiceDialog(
     val minV = priceMin.toDoubleOrNull()
     val maxV = priceMax.toDoubleOrNull()
     val valid = title.isNotBlank() && description.isNotBlank() &&
-            minV != null && maxV != null && minV <= maxV && selectedCategoryId != null
+            minV != null && maxV != null && minV <= maxV && selectedCategoryId != null && !isSaving
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = { Text("Editar servicio", fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 OutlinedTextField(
                     value = title, onValueChange = { title = it },
                     label = { Text("Título") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    enabled = !isSaving
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = description, onValueChange = { description = it },
                     label = { Text("Descripción") },
-                    modifier = Modifier.fillMaxWidth().height(90.dp), shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth().height(90.dp), shape = RoundedCornerShape(12.dp),
+                    enabled = !isSaving
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,14 +323,16 @@ private fun EditServiceDialog(
                         onValueChange = { priceMin = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("Min S/") }, singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                        enabled = !isSaving
                     )
                     OutlinedTextField(
                         value = priceMax,
                         onValueChange = { priceMax = it.filter { c -> c.isDigit() || c == '.' } },
                         label = { Text("Max S/") }, singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                        enabled = !isSaving
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -305,8 +342,9 @@ private fun EditServiceDialog(
                     categories.forEach { cat ->
                         FilterChip(
                             selected = cat.id == selectedCategoryId,
-                            onClick = { selectedCategoryId = cat.id },
-                            label = { Text(cat.name) }
+                            onClick = { if (!isSaving) selectedCategoryId = cat.id },
+                            label = { Text(cat.name) },
+                            enabled = !isSaving
                         )
                     }
                 }
@@ -321,8 +359,21 @@ private fun EditServiceDialog(
                     }
                 },
                 enabled = valid
-            ) { Text("Guardar") }
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Guardando...")
+                } else {
+                    Text("Guardar")
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isSaving
+            ) { Text("Cancelar") }
+        }
     )
 }

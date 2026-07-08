@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
@@ -174,24 +175,37 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // Quick Action Buttons
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 QuickActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.Build,
-                    title = "Request a service",
-                    subtitle = "Browse published services",
-                    onClick = { navController.navigate(Screen.DriverSearch.route) }
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Default.AutoAwesome,
+                    title = "Diagnose my car",
+                    subtitle = "AI-powered analysis of your vehicle",
+                    onClick = { navController.navigate(Screen.SymptomInput.route) },
+                    containerColor = Primary.copy(alpha = 0.1f)
                 )
-                QuickActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Default.History,
-                    title = "View history",
-                    subtitle = "$totalCount services done",
-                    onClick = { navController.navigate(Screen.DriverHistory.route) }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickActionCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Default.Build,
+                        title = "Request service",
+                        subtitle = "Browse catalog",
+                        onClick = { navController.navigate(Screen.DriverSearch.route) }
+                    )
+                    QuickActionCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Default.History,
+                        title = "View history",
+                        subtitle = "$totalCount done",
+                        onClick = { navController.navigate(Screen.DriverHistory.route) }
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -263,13 +277,14 @@ private fun QuickActionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    containerColor: Color = Color.White
 ) {
     Card(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(

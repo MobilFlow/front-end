@@ -1,6 +1,9 @@
 package com.edu.pe.automatch.domain.repository
 
+import com.edu.pe.automatch.domain.model.Diagnosis
+import com.edu.pe.automatch.domain.model.MechanicRecommendation
 import com.edu.pe.automatch.domain.model.ServiceRequestInfo
+import com.edu.pe.automatch.domain.model.SmartAnalysis
 
 interface ServiceRequestRepository {
 
@@ -24,4 +27,10 @@ interface ServiceRequestRepository {
     suspend fun confirmService(requestId: Long, actorProfileId: Long, role: String): ServiceRequestInfo?
 
     suspend fun cancelService(requestId: Long, actorProfileId: Long, role: String): ServiceRequestInfo?
+
+    suspend fun generateDiagnosis(requestId: Long): Diagnosis?
+
+    suspend fun getRecommendations(requestId: Long): List<MechanicRecommendation>
+
+    suspend fun analyzeSymptoms(symptoms: String): SmartAnalysis?
 }

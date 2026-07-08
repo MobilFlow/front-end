@@ -53,6 +53,7 @@ fun EditMechanicProfile(navController: NavController) {
     var isLoading by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
     var isGeocoding by remember { mutableStateOf(false) }
+    var isSpecialtyLoading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
 
@@ -119,18 +120,28 @@ fun EditMechanicProfile(navController: NavController) {
 
     fun toggleSpecialty(spec: Specialty) {
         val mp = mechanic ?: return
+        if (isSpecialtyLoading) return
         scope.launch {
-            val updated = if (spec.id in selectedSpecialtyIds) {
-                mechanicRepository.removeSpecialtyFromMechanic(mp.id, spec.id)
-            } else {
-                mechanicRepository.addSpecialtyToMechanic(mp.id, spec.id)
-            }
-            if (updated != null) {
-                mechanic = updated
-                selectedSpecialtyIds = updated.specialties.map { it.id }.toSet()
-            } else {
+            isSpecialtyLoading = true
+            message = null
+            try {
+                val updated = if (spec.id in selectedSpecialtyIds) {
+                    mechanicRepository.removeSpecialtyFromMechanic(mp.id, spec.id)
+                } else {
+                    mechanicRepository.addSpecialtyToMechanic(mp.id, spec.id)
+                }
+                if (updated != null) {
+                    mechanic = updated
+                    selectedSpecialtyIds = updated.specialties.map { it.id }.toSet()
+                } else {
+                    messageIsError = true
+                    message = "Error: No se pudo actualizar la especialidad '${spec.name}'."
+                }
+            } catch (e: Exception) {
                 messageIsError = true
-                message = "No se pudo actualizar la especialidad."
+                message = "Error de red: ${e.message}"
+            } finally {
+                isSpecialtyLoading = false
             }
         }
     }
@@ -138,20 +149,42 @@ fun EditMechanicProfile(navController: NavController) {
     fun createAndAddSpecialty() {
         val name = newSpecialtyName.trim()
         val mp = mechanic ?: return
-        if (name.isBlank()) return
+        if (name.isBlank() || isSpecialtyLoading) return
+
+        // Validación de duplicados (Ignora mayúsculas/minúsculas y espacios)
+        val normalizedName = name.lowercase()
+        val existing = allSpecialties.find { it.name.trim().lowercase() == normalizedName }
+        if (existing != null) {
+            messageIsError = true
+            message = "La especialidad '${existing.name}' ya existe. Selecciónala arriba."
+            return
+        }
+
         scope.launch {
-            val created = mechanicRepository.createSpecialty(name)
-            if (created != null) {
-                allSpecialties = mechanicRepository.getAllSpecialties()
-                val updated = mechanicRepository.addSpecialtyToMechanic(mp.id, created.id)
-                if (updated != null) {
-                    mechanic = updated
-                    selectedSpecialtyIds = updated.specialties.map { it.id }.toSet()
+            isSpecialtyLoading = true
+            message = null
+            try {
+                val created = mechanicRepository.createSpecialty(name)
+                if (created != null) {
+                    allSpecialties = mechanicRepository.getAllSpecialties()
+                    val updated = mechanicRepository.addSpecialtyToMechanic(mp.id, created.id)
+                    if (updated != null) {
+                        mechanic = updated
+                        selectedSpecialtyIds = updated.specialties.map { it.id }.toSet()
+                        newSpecialtyName = "" // Solo se limpia si ambas peticiones tienen éxito
+                    } else {
+                        messageIsError = true
+                        message = "Especialidad creada pero no se pudo asignar al mecánico."
+                    }
+                } else {
+                    messageIsError = true
+                    message = "No se pudo crear la especialidad."
                 }
-                newSpecialtyName = ""
-            } else {
+            } catch (e: Exception) {
                 messageIsError = true
-                message = "No se pudo crear la especialidad."
+                message = "Error al crear especialidad: ${e.message}"
+            } finally {
+                isSpecialtyLoading = false
             }
         }
     }
@@ -242,7 +275,8 @@ fun EditMechanicProfile(navController: NavController) {
                                 FilterChip(
                                     selected = spec.id in selectedSpecialtyIds,
                                     onClick = { toggleSpecialty(spec) },
-                                    label = { Text(spec.name) }
+                                    label = { Text(spec.name) },
+                                    enabled = !isSpecialtyLoading
                                 )
                             }
                         }
@@ -255,12 +289,13 @@ fun EditMechanicProfile(navController: NavController) {
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                                 label = { Text("New specialty") },
-                                placeholder = { Text("e.g. transmission") }
+                                placeholder = { Text("e.g. transmission") },
+                                enabled = !isSpecialtyLoading
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = { createAndAddSpecialty() },
-                                enabled = newSpecialtyName.isNotBlank()
+                                enabled = newSpecialtyName.isNotBlank() && !isSpecialtyLoading
                             ) {
                                 Text("Add")
                             }
@@ -312,57 +347,81 @@ fun EditMechanicProfile(navController: NavController) {
                         }
 
                         Spacer(modifier = Modifier.height(28.dp))
+                        val canSave = fullName.isNotBlank() && workshopName.isNotBlank() && !isSaving
+
                         Button(
                             onClick = {
+                                if (!canSave) return@Button
                                 scope.launch {
                                     isSaving = true
                                     message = null
                                     try {
-                                        userRepository.updateProfile(fullName = fullName, profilePicture = photoUrl)
+                                        // 1. Actualizar perfil de usuario (Nombre y Foto)
+                                        val profileUpdated = userRepository.updateProfile(fullName = fullName, profilePicture = photoUrl)
+                                        if (profileUpdated == null) {
+                                            messageIsError = true
+                                            message = "Error al actualizar el perfil de usuario."
+                                            isSaving = false
+                                            return@launch
+                                        }
 
                                         val mp = mechanic
-                                        var allOk = true
                                         if (mp != null) {
+                                            // 2. Actualizar perfil de mecánico (Descripción, Taller y Dirección texto)
                                             val updatedMechanic = mp.copy(
                                                 description = description,
-                                                workshopName = workshopName.ifBlank { mp.workshopName },
+                                                workshopName = workshopName,
                                                 workshopAddress = address
                                             )
-                                            val ok = mechanicRepository.updateMechanic(updatedMechanic)
-                                            if (ok) mechanic = updatedMechanic else allOk = false
-
+                                            val mechanicOk = mechanicRepository.updateMechanic(updatedMechanic)
+                                            
+                                            // 3. Actualizar ubicación (Coordenadas y dirección texto sincronizada)
                                             val lat = resolvedLat
                                             val lng = resolvedLng
-                                            if (lat != null && lng != null) {
-                                                val loc = mechanicRepository.upsertMechanicLocation(
+                                            val locationOk = if (lat != null && lng != null) {
+                                                mechanicRepository.upsertMechanicLocation(
                                                     mechanicId = mp.id,
                                                     latitude = lat,
                                                     longitude = lng,
                                                     addressText = address
-                                                )
-                                                if (loc == null) allOk = false
-                                            }
-                                        }
+                                                ) != null
+                                            } else true
 
-                                        isSaving = false
-                                        if (allOk) {
-                                            navController.popBackStack()
+                                            if (mechanicOk && locationOk) {
+                                                messageIsError = false
+                                                message = "Perfil actualizado correctamente."
+                                                navController.popBackStack()
+                                            } else {
+                                                messageIsError = true
+                                                message = "Error al guardar los datos del taller o ubicación."
+                                            }
                                         } else {
-                                            messageIsError = true
-                                            message = "Algunos cambios no se guardaron en el servidor. Revisa el log MECHANIC_DEBUG."
+                                            // Si no hay perfil de mecánico pero el de usuario se guardó
+                                            navController.popBackStack()
                                         }
                                     } catch (e: Exception) {
-                                        isSaving = false
                                         messageIsError = true
-                                        message = "Error: ${e.message}"
+                                        message = "Error inesperado: ${e.message}"
+                                    } finally {
+                                        isSaving = false
                                     }
                                 }
                             },
-                            enabled = !isSaving,
+                            enabled = canSave,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(if (isSaving) "Saving..." else "Save Changes")
+                            if (isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Saving...")
+                            } else {
+                                Text("Save Changes")
+                            }
                         }
                         Spacer(modifier = Modifier.height(32.dp))
                     }

@@ -50,4 +50,10 @@ sealed class Screen(val route: String) {
     object CreateService : Screen("create_service")
 
     object MechanicServices : Screen("mechanic_services")
+
+    object SymptomInput : Screen("symptom_input")
+
+    object DiagnosisDetail : Screen("diagnosis_detail/{requestId}") {
+        fun createRoute(requestId: Long) = "diagnosis_detail/$requestId"
+    }
 }
