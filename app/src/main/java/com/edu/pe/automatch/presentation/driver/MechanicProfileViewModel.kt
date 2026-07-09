@@ -45,24 +45,23 @@ class MechanicProfileViewModel(
         viewModelScope.launch {
             _uiState.value = MechanicProfileUiState.Loading
             try {
-                val mId = mechanicId.toLongOrNull() ?: run {
-                    _uiState.value = MechanicProfileUiState.Error("Invalid Mechanic ID")
+                val userId = mechanicId.toLongOrNull() ?: run {
+                    _uiState.value = MechanicProfileUiState.Error("Invalid User ID")
                     return@launch
                 }
 
-                val allMechanics = mechanicRepository.getAllMechanics()
-                val mechanic = allMechanics.find { it.id == mId }
+                val mechanic = mechanicRepository.getMechanicByUserId(userId)
 
                 if (mechanic == null) {
                     _uiState.value = MechanicProfileUiState.Empty
                     return@launch
                 }
 
-                val user = userRepository.getUserById(mechanic.userId)
-                val reputation = reviewRepository.getReputationSummary(mId)
-                val reviews = reviewRepository.getMechanicReviews(mId)
-                val location = mechanicRepository.getMechanicLocation(mId)
-                val services = serviceCatalogRepository.getServicesByMechanic(mId)
+                val user = userRepository.getUserById(userId)
+                val reputation = reviewRepository.getReputationSummary(mechanic.id)
+                val reviews = reviewRepository.getMechanicReviews(mechanic.id)
+                val location = mechanicRepository.getMechanicLocation(mechanic.id)
+                val services = serviceCatalogRepository.getServicesByMechanic(mechanic.id)
                     .filter { it.status?.uppercase() != "INACTIVE" }
 
                 _uiState.value = MechanicProfileUiState.Success(
