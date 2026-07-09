@@ -103,13 +103,18 @@ fun UserProfileScreen(
                 userName = user.fullName
                 userInitials = user.fullName.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
                 profilePicture = user.profilePicture
-                val dp = driverRepo.getDriverByUserId(user.id)
+                var dp = driverRepo.getDriverByUserId(user.id)
                 Log.d(TAG, "driverProfile=$dp")
+                // Si no existe, crear automáticamente el perfil del conductor
+                if (dp == null) {
+                    dp = driverRepo.createDriverProfile(user.id)
+                    Log.d(TAG, "Created new driverProfile=$dp")
+                }
                 if (dp != null) {
                     cars = driverRepo.getCarsByDriverProfile(dp.id)
                     Log.d(TAG, "cars=${cars.size}")
                 } else {
-                    Log.d(TAG, "driverProfile is NULL, cars not fetched")
+                    Log.d(TAG, "driverProfile could not be created")
                 }
             }
         } catch (e: Exception) {
@@ -522,8 +527,15 @@ private fun AddVehicleDialog(
                             val user = userRepo.getCurrentUser()
                             Log.d(TAG, "dialog user=$user")
                             if (user != null) {
-                                val dp = driverRepo.getDriverByUserId(user.id)
+                                var dp = driverRepo.getDriverByUserId(user.id)
                                 Log.d(TAG, "dialog driverProfile=$dp")
+
+                                // Si no existe el perfil de conductor, crearlo automáticamente
+                                if (dp == null) {
+                                    dp = driverRepo.createDriverProfile(user.id)
+                                    Log.d(TAG, "dialog: Created new driverProfile=$dp")
+                                }
+
                                 if (dp != null) {
                                     driverRepo.createCar(
                                         driverProfileId = dp.id,
@@ -533,21 +545,20 @@ private fun AddVehicleDialog(
                                         plate = plate.trim(),
                                         fuelType = fuelType.ifBlank { null }
                                     )
-                                } else {
-                                    errorMessage = "No se encontró perfil de conductor. ¿Creaste cuenta como Driver?"
                                     isSubmitting = false
-                                    return@launch
+                                    onAdd()
+                                } else {
+                                    errorMessage = "Error al crear perfil de conductor. Intenta de nuevo."
+                                    isSubmitting = false
                                 }
                             } else {
                                 errorMessage = "Usuario no encontrado. Inicia sesión de nuevo."
                                 isSubmitting = false
-                                return@launch
                             }
-                            isSubmitting = false
-                            onAdd()
                         } catch (e: Exception) {
                             isSubmitting = false
                             errorMessage = "Error: ${e.message}"
+                            Log.e(TAG, "Error adding vehicle", e)
                         }
                     }
                 },
