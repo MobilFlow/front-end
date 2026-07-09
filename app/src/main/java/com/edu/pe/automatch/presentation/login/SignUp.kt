@@ -78,6 +78,7 @@ fun SignUp(
     val scope = rememberCoroutineScope()
     val userRepo = remember { RepositoryModule.provideUserRepository() }
     val driverRepo = remember { RepositoryModule.provideDriverRepository() }
+    val mechanicRepo = remember { RepositoryModule.provideMechanicRepository() }
 
     Column(
         modifier = modifier
@@ -208,6 +209,12 @@ fun SignUp(
                                         driverRepo.createDriverProfile(user.id)
                                     } catch (e: Exception) {
                                         Log.d("SignUp", "createDriverProfile failed (non-fatal): ${e.message}")
+                                    }
+                                } else if (role == "ROLE_MECHANIC") {
+                                    try {
+                                        mechanicRepo.createMechanicProfile(user.id)
+                                    } catch (e: Exception) {
+                                        Log.d("SignUp", "createMechanicProfile failed (non-fatal): ${e.message}")
                                     }
                                 }
                                 isLoading = false

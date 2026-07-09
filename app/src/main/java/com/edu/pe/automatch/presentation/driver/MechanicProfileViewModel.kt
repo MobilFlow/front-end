@@ -45,19 +45,20 @@ class MechanicProfileViewModel(
         viewModelScope.launch {
             _uiState.value = MechanicProfileUiState.Loading
             try {
-                val userId = mechanicId.toLongOrNull() ?: run {
-                    _uiState.value = MechanicProfileUiState.Error("Invalid User ID")
+                val id = mechanicId.toLongOrNull() ?: run {
+                    _uiState.value = MechanicProfileUiState.Error("Invalid Mechanic ID")
                     return@launch
                 }
 
-                val mechanic = mechanicRepository.getMechanicByUserId(userId)
+                // Obtenemos por ID de perfil de mecánico
+                val mechanic = mechanicRepository.getMechanicById(id)
 
                 if (mechanic == null) {
                     _uiState.value = MechanicProfileUiState.Empty
                     return@launch
                 }
 
-                val user = userRepository.getUserById(userId)
+                val user = userRepository.getUserById(mechanic.userId)
                 val reputation = reviewRepository.getReputationSummary(mechanic.id)
                 val reviews = reviewRepository.getMechanicReviews(mechanic.id)
                 val location = mechanicRepository.getMechanicLocation(mechanic.id)

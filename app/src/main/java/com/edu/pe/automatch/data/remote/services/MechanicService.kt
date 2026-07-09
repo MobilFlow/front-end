@@ -1,5 +1,6 @@
 package com.edu.pe.automatch.data.remote.services
 
+import com.edu.pe.automatch.data.remote.dtos.CreateMechanicProfileDto
 import com.edu.pe.automatch.data.remote.dtos.CreateSpecialtyDto
 import com.edu.pe.automatch.data.remote.dtos.MechanicLocationDto
 import com.edu.pe.automatch.data.remote.dtos.MechanicProfileDto
@@ -21,6 +22,9 @@ interface MechanicService {
 
     @GET("mechanics/user/{userId}")
     suspend fun getMechanicByUserId(@Path("userId") userId: Long): Response<MechanicProfileDto>
+
+    @POST("mechanics")
+    suspend fun createMechanicProfile(@Body request: CreateMechanicProfileDto): Response<MechanicProfileDto>
 
     @PUT("mechanics/{id}")
     suspend fun updateMechanic(

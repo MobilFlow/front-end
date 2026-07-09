@@ -27,6 +27,17 @@ class MechanicRepositoryImpl(
         return if (response.isSuccessful) response.body()?.toDomain() else null
     }
 
+    override suspend fun getMechanicById(id: Long): MechanicProfile? {
+        return getAllMechanics().find { it.id == id }
+    }
+
+    override suspend fun createMechanicProfile(userId: Long): MechanicProfile? {
+        val request = com.edu.pe.automatch.data.remote.dtos.CreateMechanicProfileDto(userId = userId)
+        val response = mechanicService.createMechanicProfile(request)
+        Log.d("MECHANIC_DEBUG", "createMechanicProfile(userId=$userId) -> code=${response.code()}")
+        return if (response.isSuccessful) response.body()?.toDomain() else null
+    }
+
     override suspend fun updateMechanic(mechanic: MechanicProfile): Boolean {
         val response = mechanicService.updateMechanic(mechanic.id, mechanic.toUpdateDto())
         Log.d(

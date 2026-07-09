@@ -40,3 +40,10 @@ data class UpsertMechanicLocationDto(
     val longitude: Double,
     val addressText: String?
 )
+
+data class CreateMechanicProfileDto(
+    val userId: Long,
+    val description: String = "",
+    val workshopName: String = "",
+    val workshopAddress: String = ""
+)

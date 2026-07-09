@@ -10,6 +10,10 @@ interface MechanicRepository {
 
     suspend fun getMechanicByUserId(userId: Long): MechanicProfile?
 
+    suspend fun getMechanicById(id: Long): MechanicProfile?
+
+    suspend fun createMechanicProfile(userId: Long): MechanicProfile?
+
     suspend fun updateMechanic(mechanic: MechanicProfile): Boolean
 
     suspend fun getAllLocations(): List<MechanicLocation>
