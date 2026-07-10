@@ -22,6 +22,18 @@ interface ReviewRepository {
         serviceFinished: Boolean
     )
 
+    suspend fun updateReview(
+        reviewId: Long,
+        content: String,
+        serviceFinished: Boolean
+    )
+
+    suspend fun updateRating(
+        ratingId: Long,
+        score: Int,
+        serviceFinished: Boolean
+    )
+
     suspend fun getReputationSummary(mechanicId: Long): ReputationSummaryDto?
 
     suspend fun getMechanicReviews(mechanicId: Long): List<ReviewResponseDto>

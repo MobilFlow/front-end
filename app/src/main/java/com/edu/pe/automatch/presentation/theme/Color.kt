@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 // Primary Brand Colors
 val PrimaryDark = Color(0xFF0A0629)
 val Primary = Color(0xFF312070)
+val PrimaryTint = Color(0xFFEAE9F1)
 val PrimaryLight = Color(0xFF4D3ED6)
 
 // Accent Colors

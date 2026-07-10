@@ -17,6 +17,11 @@ class MechanicRepositoryImpl(
 
     override suspend fun getAllMechanics(): List<MechanicProfile> {
         val response = mechanicService.getAllMechanics()
+        Log.d(
+            "MECHANIC_DEBUG",
+            "getAllMechanics -> code=${response.code()}, size=${response.body()?.size}, " +
+                    "error=${if (!response.isSuccessful) response.errorBody()?.string() else null}"
+        )
         return if (response.isSuccessful) {
             response.body()?.map { it.toDomain() } ?: emptyList()
         } else emptyList()
@@ -28,7 +33,13 @@ class MechanicRepositoryImpl(
     }
 
     override suspend fun getMechanicById(id: Long): MechanicProfile? {
-        return getAllMechanics().find { it.id == id }
+        val all = getAllMechanics()
+        val found = all.find { it.id == id }
+        Log.d(
+            "MECHANIC_DEBUG",
+            "getMechanicById(id=$id) -> found=${found != null}, availableIds=${all.map { it.id }}"
+        )
+        return found
     }
 
     override suspend fun createMechanicProfile(userId: Long): MechanicProfile? {

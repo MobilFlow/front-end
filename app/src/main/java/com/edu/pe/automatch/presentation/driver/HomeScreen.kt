@@ -185,7 +185,8 @@ fun HomeScreen(
                     title = "Diagnose my car",
                     subtitle = "AI-powered analysis of your vehicle",
                     onClick = { navController.navigate(Screen.SymptomInput.route) },
-                    containerColor = Primary.copy(alpha = 0.1f)
+                    containerColor = PrimaryTint,
+                    elevationDp = 0
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -278,14 +279,15 @@ private fun QuickActionCard(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    containerColor: Color = Color.White
+    containerColor: Color = Color.White,
+    elevationDp: Int = 2
 ) {
     Card(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = elevationDp.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

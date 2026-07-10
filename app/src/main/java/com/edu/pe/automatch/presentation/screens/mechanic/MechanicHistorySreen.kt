@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,8 @@ import com.edu.pe.automatch.domain.model.MechanicProfile
 import com.edu.pe.automatch.domain.model.ServiceRequestInfo
 import com.edu.pe.automatch.presentation.navigation.Screen
 import com.edu.pe.automatch.presentation.theme.AutoMatchTheme
+
+private val MECHANIC_ACTIVE_STATUSES = setOf("SCHEDULED", "IN_PROGRESS", "COMPLETION_PENDING", "PENDING")
 
 @Composable
 fun MechanicHistoryScreen(
@@ -149,6 +152,13 @@ fun MechanicHistoryScreen(
             )
         }
     ) { paddingValues ->
+        val sortedHistoryServices = historyServices.sortedWith(
+            compareByDescending<ServiceRequestInfo> { it.createdAt ?: it.scheduledDate ?: "" }
+                .thenByDescending { it.id }
+        )
+        val activeHistory = sortedHistoryServices.filter { (it.status ?: "PENDING") in MECHANIC_ACTIVE_STATUSES }
+        val finishedHistory = sortedHistoryServices.filter { (it.status ?: "PENDING") !in MECHANIC_ACTIVE_STATUSES }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -294,87 +304,116 @@ fun MechanicHistoryScreen(
                 }
             }
 
-            items(historyServices) { service ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        // Potential navigation to details
-                    },
-                    shape = RoundedCornerShape(30.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = 4.dp
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(22.dp)
+            items(activeHistory, key = { it.id }) { service ->
+                HistoryRequestCard(service, driverNames)
+            }
+
+            if (activeHistory.isNotEmpty() && finishedHistory.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column {
-                                Text(
-                                    text = "Request #${service.id}",
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF14123B)
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(
-                                    text = service.description ?: "No description",
-                                    fontSize = 18.sp,
-                                    color = Color.Gray
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Text(
-                                    text = service.scheduledDate ?: "No date",
-                                    fontSize = 16.sp,
-                                    color = Color.Gray
-                                )
-                            }
-
-                            Column(
-                                horizontalAlignment = Alignment.End
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color(0xFFE7F7EE))
-                                        .padding(
-                                            horizontal = 16.dp,
-                                            vertical = 8.dp
-                                        )
-                                ) {
-                                    Text(
-                                        text = service.status ?: "Unknown",
-                                        color = Color(0xFF27AE60),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Text(
-                                    text = driverNames[service.driverProfileId] ?: "Driver ${service.driverProfileId}",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF19154E)
-                                )
-                            }
-                        }
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFE0E0E0))
+                        Text(
+                            "Completed / Cancelled",
+                            fontSize = 12.sp, color = Color.Gray,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFE0E0E0))
                     }
                 }
             }
 
+            items(finishedHistory, key = { it.id }) { service ->
+                HistoryRequestCard(service, driverNames)
+            }
+
             item {
                 Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun HistoryRequestCard(
+    service: ServiceRequestInfo,
+    driverNames: Map<Long, String>
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable {
+            // Potential navigation to details
+        },
+        shape = RoundedCornerShape(30.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 4.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(22.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column {
+                    Text(
+                        text = "Request #${service.id}",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF14123B)
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = service.description ?: "No description",
+                        fontSize = 18.sp,
+                        color = Color.Gray
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = service.scheduledDate ?: "No date",
+                        fontSize = 16.sp,
+                        color = Color.Gray
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFFE7F7EE))
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = 8.dp
+                            )
+                    ) {
+                        Text(
+                            text = service.status ?: "Unknown",
+                            color = Color(0xFF27AE60),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = driverNames[service.driverProfileId] ?: "Driver ${service.driverProfileId}",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF19154E)
+                    )
+                }
             }
         }
     }

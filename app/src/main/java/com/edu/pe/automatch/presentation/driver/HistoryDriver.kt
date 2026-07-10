@@ -18,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -129,51 +130,81 @@ fun HistoryScreen(
                     CircularProgressIndicator(color = Primary)
                 }
             } else {
+                // Más reciente primero, y separamos activos de finalizados/cancelados
+                // con una línea divisora, en vez de mezclarlos en el mismo orden en
+                // que llegó del backend.
+                val sortedRequests = requests.sortedWith(
+                    compareByDescending<com.edu.pe.automatch.domain.model.ServiceRequestInfo> {
+                        it.createdAt ?: it.scheduledDate ?: ""
+                    }.thenByDescending { it.id }
+                )
+                val activeRequests = sortedRequests.filter { (it.status ?: "PENDING") in ACTIVE_STATUSES }
+                val finishedRequests = sortedRequests.filter { (it.status ?: "PENDING") !in ACTIVE_STATUSES }
+
+                val cardContent: @Composable (com.edu.pe.automatch.domain.model.ServiceRequestInfo) -> Unit = { req ->
+                    RequestHistoryCard(
+                        request = req,
+                        onConfirm = {
+                            val dpId = driverProfileId
+                            scope.launch {
+                                message = null
+                                val updated = if (dpId != null)
+                                    serviceRequestRepo.confirmService(req.id, dpId, "DRIVER") else null
+                                if (updated != null) {
+                                    navController.navigate(Screen.Review.createRoute(req.id.toString()))
+                                } else {
+                                    message = "No se pudo confirmar (revisa SERVICE_DEBUG)."
+                                }
+                            }
+                        },
+                        onDelete = {
+                            val dpId = driverProfileId
+                            scope.launch {
+                                if (cancellingRequestId != null) return@launch
+                                cancellingRequestId = req.id
+                                message = null
+                                try {
+                                    val updated = if (dpId != null)
+                                        serviceRequestRepo.cancelService(req.id, dpId, "DRIVER") else null
+                                    if (updated != null) refreshKey++
+                                    else message = "No se pudo cancelar (revisa SERVICE_DEBUG)."
+                                } finally {
+                                    cancellingRequestId = null
+                                }
+                            }
+                        },
+                        isCancelling = cancellingRequestId == req.id,
+                        onReview = {
+                            navController.navigate(Screen.Review.createRoute(req.id.toString()))
+                        }
+                    )
+                }
+
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)
                 ) {
-                    items(requests, key = { it.id }) { req ->
-                        RequestHistoryCard(
-                            request = req,
-                            onConfirm = {
-                                val dpId = driverProfileId
-                                scope.launch {
-                                    message = null
-                                    val updated = if (dpId != null)
-                                        serviceRequestRepo.confirmService(req.id, dpId, "DRIVER") else null
-                                    if (updated != null) {
-                                        navController.navigate(Screen.Review.createRoute(req.id.toString()))
-                                    } else {
-                                        message = "No se pudo confirmar (revisa SERVICE_DEBUG)."
-                                    }
-                                }
-                            },
-                            onDelete = {
-                                val dpId = driverProfileId
-                                scope.launch {
-                                    if (cancellingRequestId != null) return@launch
-                                    cancellingRequestId = req.id
-                                    message = null
-                                    try {
-                                        val updated = if (dpId != null)
-                                            serviceRequestRepo.cancelService(req.id, dpId, "DRIVER") else null
-                                        if (updated != null) refreshKey++
-                                        else message = "No se pudo cancelar (revisa SERVICE_DEBUG)."
-                                    } finally {
-                                        cancellingRequestId = null
-                                    }
-                                }
-                            },
-                            isCancelling = cancellingRequestId == req.id,
-                            onReview = {
-                                navController.navigate(Screen.Review.createRoute(req.id.toString()))
-                            },
-                            onViewDiagnosis = {
-                                navController.navigate(Screen.DiagnosisDetail.createRoute(req.id))
+                    items(activeRequests, key = { it.id }) { req -> cardContent(req) }
+
+                    if (activeRequests.isNotEmpty() && finishedRequests.isNotEmpty()) {
+                        item {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFE0E0E0))
+                                Text(
+                                    "Completed / Cancelled",
+                                    fontSize = 11.sp, color = Color.Gray,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                )
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFFE0E0E0))
                             }
-                        )
+                        }
                     }
+
+                    items(finishedRequests, key = { it.id }) { req -> cardContent(req) }
+
                     if (requests.isEmpty()) {
                         item {
                             Text(
@@ -197,21 +228,19 @@ private fun RequestHistoryCard(
     onConfirm: () -> Unit,
     onDelete: () -> Unit,
     onReview: () -> Unit,
-    onViewDiagnosis: () -> Unit,
     isCancelling: Boolean = false
 ) {
     val status = request.status ?: "PENDING"
     val isActive = status in ACTIVE_STATUSES
     val isFinalized = status == "FINALIZED"
 
+    // Las cards del historial ya no navegan a ningún lado al tocarlas; solo
+    // se interactúa mediante los botones (Cancel / Confirm / Review).
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        onClick = {
-            onViewDiagnosis()
-        }
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
