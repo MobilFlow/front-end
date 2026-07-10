@@ -117,4 +117,9 @@ class UserRepositoryImpl(
             local.toDomain()
         }
     }
+
+    override suspend fun logout() {
+        SessionManager.token = null
+        userDao.deleteAll()
+    }
 }

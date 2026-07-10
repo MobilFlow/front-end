@@ -33,6 +33,20 @@ data class RatingResponseDto(
     val mechanicId: Long,
     val driverId: Long,
     val serviceId: Long,
+    val serviceFinished: Boolean,
+    val createdAt: String? = null,
+    val edited: Boolean = false
+)
+
+// Body para PUT /api/v1/reputation/reviews/{id}
+data class ReviewUpdateDto(
+    val content: String,
+    val serviceFinished: Boolean
+)
+
+// Body para PUT /api/v1/reputation/ratings/{id}
+data class RatingUpdateDto(
+    val score: Int,
     val serviceFinished: Boolean
 )
 data class ReputationSummaryDto(

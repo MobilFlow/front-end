@@ -2,13 +2,16 @@ package com.edu.pe.automatch.data.remote.services
 
 import com.edu.pe.automatch.data.remote.dtos.RatingRequestDto
 import com.edu.pe.automatch.data.remote.dtos.RatingResponseDto
+import com.edu.pe.automatch.data.remote.dtos.RatingUpdateDto
 import com.edu.pe.automatch.data.remote.dtos.ReputationSummaryDto
 import com.edu.pe.automatch.data.remote.dtos.ReviewRequestDto
 import com.edu.pe.automatch.data.remote.dtos.ReviewResponseDto
+import com.edu.pe.automatch.data.remote.dtos.ReviewUpdateDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface ReputationService {
@@ -36,5 +39,17 @@ interface ReputationService {
     @POST("reputation/ratings")
     suspend fun createRating(
         @Body request: RatingRequestDto
+    ): Response<RatingResponseDto>
+
+    @PUT("reputation/reviews/{id}")
+    suspend fun updateReview(
+        @Path("id") id: Long,
+        @Body request: ReviewUpdateDto
+    ): Response<ReviewResponseDto>
+
+    @PUT("reputation/ratings/{id}")
+    suspend fun updateRating(
+        @Path("id") id: Long,
+        @Body request: RatingUpdateDto
     ): Response<RatingResponseDto>
 }

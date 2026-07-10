@@ -54,7 +54,18 @@ class MechanicProfileViewModel(
                 val mechanic = mechanicRepository.getMechanicById(id)
 
                 if (mechanic == null) {
-                    _uiState.value = MechanicProfileUiState.Empty
+                    // Antes de mostrar "Mechanic not found" distinguimos entre una
+                    // falla real de red/API (donde getAllMechanics() vuelve vacío)
+                    // y una ausencia genuina del id dentro de la lista de mecánicos.
+                    // Revisa el log "MECHANIC_DEBUG" en Logcat para ver el detalle.
+                    val allMechanics = mechanicRepository.getAllMechanics()
+                    _uiState.value = if (allMechanics.isEmpty()) {
+                        MechanicProfileUiState.Error(
+                            "Could not load mechanic data. Check your connection and try again."
+                        )
+                    } else {
+                        MechanicProfileUiState.Empty
+                    }
                     return@launch
                 }
 

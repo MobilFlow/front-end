@@ -22,4 +22,6 @@ interface UserRepository {
     suspend fun getCurrentUser(): User?
 
     suspend fun updateProfile(fullName: String?, profilePicture: String?): User?
+
+    suspend fun logout()
 }

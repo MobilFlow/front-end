@@ -121,7 +121,16 @@ fun MechanicProfileScreen(
             }
             is MechanicProfileUiState.Error -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(text = state.message, color = Color.Red, textAlign = TextAlign.Center)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = state.message, color = Color.Red, textAlign = TextAlign.Center)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = { viewModel.loadMechanicProfile(mechanicId) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                        ) {
+                            Text("Retry")
+                        }
+                    }
                 }
             }
             is MechanicProfileUiState.Empty -> {
