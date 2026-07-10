@@ -65,8 +65,10 @@ fun ReviewScreen(
     var submitError by remember { mutableStateOf(false) }
 
     var rating by remember { mutableStateOf(0) }
-    var alreadyReviewed by remember { mutableStateOf(false) }
+    var existingReviewId by remember { mutableStateOf<Long?>(null) }
+    var existingRatingId by remember { mutableStateOf<Long?>(null) }
     var comment by remember { mutableStateOf("") }
+    val isEditing = existingReviewId != null || existingRatingId != null
 
     val scope = rememberCoroutineScope()
     val userRepo = remember { RepositoryModule.provideUserRepository() }
@@ -99,11 +101,26 @@ fun ReviewScreen(
                             mechanicInitials = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
                         }
 
-                        // ¿Este driver ya dejó una reseña para este servicio?
+                        // ¿Este driver ya tiene una reseña/calificación para este mecánico?
+                        // El backend permite una sola reseña y una sola calificación por
+                        // par (driver, mecánico), sin importar el servicio, así que buscamos
+                        // primero una coincidencia exacta de servicio y si no existe, cualquier
+                        // reseña previa de este driver hacia este mecánico para poder editarla.
                         val dpId = dp?.id
                         if (dpId != null) {
-                            alreadyReviewed = reviewRepo.getMechanicReviews(mpId)
-                                .any { it.driverId == dpId && it.serviceId == sid }
+                            val driverReviews = reviewRepo.getMechanicReviews(mpId).filter { it.driverId == dpId }
+                            val matchingReview = driverReviews.find { it.serviceId == sid } ?: driverReviews.firstOrNull()
+                            if (matchingReview != null) {
+                                existingReviewId = matchingReview.id
+                                comment = matchingReview.content
+                            }
+
+                            val driverRatings = reviewRepo.getRatings(mpId).filter { it.driverId == dpId }
+                            val matchingRating = driverRatings.find { it.serviceId == sid } ?: driverRatings.firstOrNull()
+                            if (matchingRating != null) {
+                                existingRatingId = matchingRating.id
+                                rating = matchingRating.score
+                            }
                         }
                     }
                 }
@@ -169,37 +186,22 @@ fun ReviewScreen(
                 }
             }
 
-            if (alreadyReviewed) {
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = "Ya dejaste una reseña para este servicio.",
-                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = DarkGray,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Solo puedes calificar una vez por servicio.",
-                    fontSize = 13.sp, color = Color.Gray
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                Button(
-                    onClick = onPublish,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Primary)
-                ) {
-                    Text(text = "Go back", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-            } else {
-
+            run {
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Text(
-                    text = "How did it go?",
+                    text = if (isEditing) "Edit your review" else "How did it go?",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = DarkGray
                 )
+                if (isEditing) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "You already reviewed this mechanic. You can update it below.",
+                        fontSize = 13.sp, color = Color.Gray
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -255,10 +257,20 @@ fun ReviewScreen(
                                 val dpId = driverProfileId ?: return@launch
 
                                 if (comment.isNotBlank()) {
-                                    reviewRepo.createReview(comment, mpId, dpId, sid, true)
+                                    val reviewId = existingReviewId
+                                    if (reviewId != null) {
+                                        reviewRepo.updateReview(reviewId, comment, true)
+                                    } else {
+                                        reviewRepo.createReview(comment, mpId, dpId, sid, true)
+                                    }
                                 }
                                 if (rating > 0) {
-                                    reviewRepo.createRating(rating, mpId, dpId, sid, true)
+                                    val ratingId = existingRatingId
+                                    if (ratingId != null) {
+                                        reviewRepo.updateRating(ratingId, rating, true)
+                                    } else {
+                                        reviewRepo.createRating(rating, mpId, dpId, sid, true)
+                                    }
                                 }
                                 isSubmitting = false
                                 onPublish()
@@ -282,7 +294,7 @@ fun ReviewScreen(
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     } else {
                         Text(
-                            text = "Publish",
+                            text = if (isEditing) "Update" else "Publish",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )

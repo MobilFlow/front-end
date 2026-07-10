@@ -28,7 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.automirrored.filled.Logout
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +85,9 @@ fun MechanicProfile(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val userRepo = remember { RepositoryModule.provideUserRepository() }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     // Sincronización de datos al volver a la pantalla
     LaunchedEffect(lifecycleOwner) {
@@ -224,6 +236,18 @@ fun MechanicProfile(
 
                         item {
                             Spacer(modifier = Modifier.height(32.dp))
+                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                OutlinedButton(
+                                    onClick = { showLogoutDialog = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFD32F2F))
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Log out")
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(24.dp))
                         }
                     }
                 }
@@ -239,6 +263,32 @@ fun MechanicProfile(
                     1 -> navController.navigate(Screen.MechanicRequests.route) { launchSingleTop = true }
                     2 -> navController.navigate(Screen.MechanicServices.route)
                     3 -> {} // Profile (Actual)
+                }
+            }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Log out") },
+            text = { Text("Are you sure you want to log out?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showLogoutDialog = false
+                    scope.launch {
+                        userRepo.logout()
+                        navController.navigate(Screen.SignIn.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                }) {
+                    Text("Log out", color = Color(0xFFD32F2F))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel")
                 }
             }
         )

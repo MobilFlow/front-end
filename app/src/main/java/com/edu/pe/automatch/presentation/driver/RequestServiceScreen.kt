@@ -125,7 +125,7 @@ fun RequestServiceScreen(
                 else -> null
             }
         }
-        
+
         // Smart Flow Pre-load
         if (smartDiagnosisViewModel != null && description.isEmpty()) {
             val smartSymptoms = smartDiagnosisViewModel.symptoms.value
@@ -345,14 +345,12 @@ fun RequestServiceScreen(
             description = description,
             onDismiss = {
                 showConfirmationDialog = false
-                createdRequestId?.let { id ->
-                    navController.navigate(Screen.DiagnosisDetail.createRoute(id)) {
-                        popUpTo(Screen.DriverHome.route)
-                    }
-                } ?: run {
-                    navController.navigate(Screen.DriverHome.route) {
-                        popUpTo(Screen.DriverHome.route) { inclusive = true }
-                    }
+                // Al confirmar, siempre volvemos al dashboard principal del driver.
+                // No corresponde abrir la pantalla de diagnóstico aquí: ese flujo es
+                // solo para el "Smart Diagnosis" (síntomas -> IA), no para una
+                // solicitud de servicio directa a un mecánico/servicio ya elegido.
+                navController.navigate(Screen.DriverHome.route) {
+                    popUpTo(Screen.DriverHome.route) { inclusive = true }
                 }
             }
         )
